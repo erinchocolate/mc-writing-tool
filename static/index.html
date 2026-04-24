@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Writing Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen text-gray-800 antialiased">
+
+  <!-- Token Setup Modal -->
+  <div id="tokenModal" class="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+    <div class="bg-white rounded-xl shadow-xl p-8 w-full max-w-sm mx-4">
+      <h2 class="text-xl font-semibold mb-1">Writing Assistant</h2>
+      <p class="text-sm text-gray-400 mb-6">Enter your access token to continue.</p>
+      <input id="tokenInput" type="password"
+        class="w-full border border-gray-200 rounded-lg px-4 py-2.5 mb-4 text-sm focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-100"
+        placeholder="Access token"
+        onkeydown="if(event.key==='Enter') saveToken()">
+      <button onclick="saveToken()"
+        class="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-lg py-2.5 text-sm font-medium transition-colors">
+        Continue
+      </button>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div class="max-w-5xl mx-auto px-4 py-8">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-7">
+      <div>
+        <h1 class="text-xl font-semibold tracking-tight">Writing Assistant</h1>
+        <p id="learningStatus" class="text-xs text-gray-400 mt-0.5">No style data yet</p>
+      </div>
+      <button onclick="newSession()"
+        class="text-sm text-gray-500 hover:text-gray-700 border border-gray-200 hover:border-gray-300 rounded-lg px-3 py-1.5 transition-colors">
+        + New
+      </button>
+    </div>
+
+    <!-- Context input -->
+    <div class="mb-4">
+      <input id="contextInput" type="text"
+        class="w-full border border-gray-200 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-blue-300 focus:ring-1 focus:ring-blue-50 placeholder-gray-300"
+        placeholder="Context (optional): e.g. email to manager, Slack message, LinkedIn...">
+    </div>
+
+    <!-- Draft + AI columns -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+      <div class="flex flex-col">
+        <label class="text-xs font-medium text-gray-400 uppercase tracking-widest mb-2">Your Draft</label>
+        <textarea id="draftInput"
+          class="flex-1 border border-gray-200 rounded-lg px-4 py-3 text-sm resize-none focus:outline-none focus:border-blue-300 focus:ring-1 focus:ring-blue-50 min-h-[180px]"
+          placeholder="Paste your draft here..."></textarea>
+      </div>
+      <div class="flex flex-col">
+        <label class="text-xs font-medium text-gray-400 uppercase tracking-widest mb-2">AI Suggestion</label>
+        <textarea id="aiOutput"
+          class="flex-1 border border-gray-200 rounded-lg px-4 py-3 text-sm resize-none bg-gray-50/80 min-h-[180px] focus:outline-none"
+          readonly placeholder="AI suggestion will appear here..."></textarea>
+      </div>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="flex items-center gap-3 mb-6">
+      <button id="polishBtn" onclick="polish()"
+        class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg px-5 py-2 text-sm font-medium transition-colors">
+        <span id="polishBtnText">Polish →</span>
+      </button>
+      <button onclick="useAIVersion()"
+        class="border border-gray-200 hover:bg-gray-50 text-gray-500 rounded-lg px-4 py-2 text-sm transition-colors">
+        Use AI Version ↓
+      </button>
+    </div>
+
+    <!-- Final version -->
+    <div class="bg-white border border-gray-200 rounded-xl p-5 mb-8">
+      <label class="text-xs font-medium text-gray-400 uppercase tracking-widest mb-2 block">Final Version</label>
+      <textarea id="finalInput"
+        class="w-full border border-gray-200 rounded-lg px-4 py-3 text-sm resize-none focus:outline-none focus:border-blue-300 focus:ring-1 focus:ring-blue-50 h-36"
+        placeholder="Your final version — edit the AI suggestion or write your own..."></textarea>
+      <div class="mt-3 flex items-center gap-3">
+        <button id="submitBtn" onclick="submitFinal()"
+          class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg px-5 py-2 text-sm font-medium transition-colors">
+          Save Final
+        </button>
+        <span id="submitStatus" class="text-sm text-emerald-600 font-medium"></span>
+      </div>
+    </div>
+
+    <!-- History -->
+    <details class="mb-2 group" id="historyDetails">
+      <summary class="cursor-pointer select-none text-sm font-medium text-gray-500 hover:text-gray-700 flex items-center gap-2 py-2"
+        onclick="loadHistory()">
+        <span class="text-gray-300 group-open:rotate-90 inline-block transition-transform duration-150">▶</span>
+        History
+      </summary>
+      <div id="historyList" class="mt-2 space-y-2 pb-4"></div>
+    </details>
+
+    <!-- Style Profile -->
+    <details class="group">
+      <summary class="cursor-pointer select-none text-sm font-medium text-gray-500 hover:text-gray-700 flex items-center gap-2 py-2"
+        onclick="loadStyleProfile()">
+        <span class="text-gray-300 group-open:rotate-90 inline-block transition-transform duration-150">▶</span>
+        Style Profile
+      </summary>
+      <div class="mt-2 pb-4">
+        <div id="styleProfile" class="text-sm bg-white border border-gray-200 rounded-lg p-4 mb-3 text-gray-600">
+          Loading...
+        </div>
+        <button onclick="triggerStyleRefresh()"
+          class="text-xs text-blue-500 hover:text-blue-700 transition-colors">
+          Regenerate profile
+        </button>
+        <span id="refreshStatus" class="text-xs text-gray-400 ml-2"></span>
+      </div>
+    </details>
+
+  </div>
+
+  <script>
+    let currentSessionId = null;
+
+    // ── Token management ────────────────────────────────────────────────────
+
+    function getToken() {
+      return localStorage.getItem('wa_token');
+    }
+
+    function saveToken() {
+      const token = document.getElementById('tokenInput').value.trim();
+      if (!token) return;
+      localStorage.setItem('wa_token', token);
+      document.getElementById('tokenModal').style.display = 'none';
+      loadStyleProfile();
+    }
+
+    function checkToken() {
+      const hasToken = !!getToken();
+      document.getElementById('tokenModal').style.display = hasToken ? 'none' : 'flex';
+      return hasToken;
+    }
+
+    // ── API helper ──────────────────────────────────────────────────────────
+
+    async function apiFetch(url, options = {}) {
+      const resp = await fetch(url, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-App-Token': getToken() || '',
+          ...(options.headers || {}),
+        },
+      });
+      if (resp.status === 401) {
+        localStorage.removeItem('wa_token');
+        document.getElementById('tokenModal').style.display = 'flex';
+        throw new Error('Invalid token');
+      }
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({ detail: 'Request failed' }));
+        throw new Error(err.detail || 'Request failed');
+      }
+      return resp.json();
+    }
+
+    // ── Core actions ────────────────────────────────────────────────────────
+
+    async function polish() {
+      const draft = document.getElementById('draftInput').value.trim();
+      if (!draft) return;
+
+      const btn = document.getElementById('polishBtn');
+      const btnText = document.getElementById('polishBtnText');
+      btn.disabled = true;
+      btnText.textContent = 'Polishing...';
+      document.getElementById('aiOutput').value = '';
+
+      try {
+        const result = await apiFetch('/api/polish', {
+          method: 'POST',
+          body: JSON.stringify({
+            draft,
+            context: document.getElementById('contextInput').value.trim(),
+          }),
+        });
+        currentSessionId = result.session_id;
+        document.getElementById('aiOutput').value = result.ai_suggestion;
+        document.getElementById('finalInput').value = result.ai_suggestion;
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'Polish →';
+      }
+    }
+
+    function useAIVersion() {
+      const ai = document.getElementById('aiOutput').value;
+      if (ai) document.getElementById('finalInput').value = ai;
+    }
+
+    async function submitFinal() {
+      if (!currentSessionId) {
+        alert('Polish a draft first.');
+        return;
+      }
+      const final = document.getElementById('finalInput').value.trim();
+      if (!final) return;
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      try {
+        await apiFetch(`/api/sessions/${currentSessionId}/final`, {
+          method: 'POST',
+          body: JSON.stringify({ content: final }),
+        });
+        document.getElementById('submitStatus').textContent = '✓ Saved';
+        setTimeout(() => { document.getElementById('submitStatus').textContent = ''; }, 3000);
+        currentSessionId = null;
+        loadHistory();
+        loadStyleProfile();
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Save Final';
+      }
+    }
+
+    function newSession() {
+      currentSessionId = null;
+      ['draftInput', 'aiOutput', 'finalInput', 'contextInput'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('submitStatus').textContent = '';
+    }
+
+    // ── History ─────────────────────────────────────────────────────────────
+
+    async function loadHistory() {
+      const el = document.getElementById('historyList');
+      el.innerHTML = '<p class="text-xs text-gray-400 py-1">Loading...</p>';
+      try {
+        const sessions = await apiFetch('/api/sessions');
+        if (!sessions.length) {
+          el.innerHTML = '<p class="text-xs text-gray-400 py-1">No completed sessions yet.</p>';
+          return;
+        }
+        el.innerHTML = sessions.map(s => `
+          <div class="bg-white border border-gray-200 rounded-lg p-3">
+            <div class="text-xs text-gray-400 mb-2">
+              ${new Date(s.created_at).toLocaleString()}${s.context ? ' · ' + esc(s.context) : ''}
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <div class="text-xs text-gray-400 mb-0.5">Draft</div>
+                <div class="text-xs text-gray-600 leading-4">${esc(truncate(s.draft, 150))}</div>
+              </div>
+              <div>
+                <div class="text-xs text-gray-400 mb-0.5">Final</div>
+                <div class="text-xs text-gray-700 leading-4">${esc(truncate(s.final, 150))}</div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        el.innerHTML = '<p class="text-xs text-red-400 py-1">Failed to load history.</p>';
+      }
+    }
+
+    // ── Style profile ────────────────────────────────────────────────────────
+
+    async function loadStyleProfile() {
+      const el = document.getElementById('styleProfile');
+      const status = document.getElementById('learningStatus');
+      try {
+        const result = await apiFetch('/api/style');
+        if (result.profile) {
+          el.innerHTML = `
+            <pre class="whitespace-pre-wrap font-sans text-xs leading-5 text-gray-600">${esc(result.profile)}</pre>
+            <p class="text-xs text-gray-400 mt-3 pt-3 border-t border-gray-100">Based on ${result.sessions_count} sessions</p>
+          `;
+          status.textContent = `Learning from ${result.sessions_count} sessions`;
+        } else {
+          el.innerHTML = '<p class="text-gray-400 text-sm">Style profile generates automatically after 5 completed sessions.</p>';
+          status.textContent = 'No style data yet';
+        }
+      } catch (err) {
+        el.innerHTML = '<p class="text-gray-400 text-sm">Could not load style profile.</p>';
+      }
+    }
+
+    async function triggerStyleRefresh() {
+      const statusEl = document.getElementById('refreshStatus');
+      const btn = event.target;
+      btn.disabled = true;
+      statusEl.textContent = 'Regenerating...';
+      try {
+        const result = await apiFetch('/api/style/refresh', { method: 'POST' });
+        statusEl.textContent = 'Done';
+        setTimeout(() => { statusEl.textContent = ''; }, 3000);
+        loadStyleProfile();
+      } catch (err) {
+        statusEl.textContent = err.message;
+        setTimeout(() => { statusEl.textContent = ''; }, 5000);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ── Utilities ────────────────────────────────────────────────────────────
+
+    function esc(str) {
+      if (!str) return '';
+      const d = document.createElement('div');
+      d.appendChild(document.createTextNode(str));
+      return d.innerHTML;
+    }
+
+    function truncate(str, n) {
+      if (!str) return '';
+      return str.length > n ? str.substring(0, n) + '...' : str;
+    }
+
+    // ── Init ─────────────────────────────────────────────────────────────────
+
+    if (checkToken()) {
+      loadStyleProfile();
+    }
+  </script>
+</body>
+</html>
