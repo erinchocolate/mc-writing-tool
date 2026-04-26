@@ -90,7 +90,7 @@ async def polish(
         )
     except Exception as e:
         logger.error("Claude API error: %s", e)
-        raise HTTPException(status_code=500, detail="AI service error. Check your ANTHROPIC_API_KEY.")
+        raise HTTPException(status_code=500, detail=f"Claude API error: {e}")
 
     db.save_version(
         session_id, "ai_suggestion", ai_suggestion,
